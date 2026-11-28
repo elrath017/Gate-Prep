@@ -78,6 +78,8 @@
       subject: '',
       topic: '',
       subtopic: 'all',
+      subtopicFallback: false,
+      subtopicTotalTopicCount: 0,
       currentIndex: 0,
       isErrorMode: false,
       isSpacedReviewMode: false,
@@ -1355,6 +1357,174 @@
   // =========================================================================
   // 10. TAB 3: TOPIC-WISE PYQs & PRACTICE SCREEN
   // =========================================================================
+  const SUBTOPIC_PATTERNS = {
+    // EM - Discrete Mathematics
+    "Propositional and first order logic": /\b(propositional|predicate|first[\s-]order|fol|tautology|contradiction|satisfiab|valid(ity)?|quantifier|universal|existential|modus ponens|truth table|implication|biconditional|logical equivalence|entails?|cnf|dnf|premise|conclusion|negation)\b/i,
+    "Sets, relations, functions, partial orders and lattices": /\b(sets?|subsets?|power set|cardinality|relations?|reflexive|symmetric|antisymmetric|transitive|equivalence|partial order|poset|hasse|lattices?|lub|glb|supremum|infimum|functions?|bijecti|injecti|surjecti|one-to-one|onto|invertible|cartesian)\b/i,
+    "Monoids, Groups": /\b(monoids?|groups?|abelian|subgroups?|lagrange|cyclic|isomorphi|homomorphi|semigroups?|cosets?|identity element|inverse element|associativ|commutative|binary operation|order of (an )?element)\b/i,
+    "Graphs: connectivity, matching, colouring": /\b(graphs?|vert(ex|ices)|edges?|connected|components?|bipartite|matchings?|chromatic|colou?ring|planar|euler(ian)?|hamilton(ian)?|degrees?|cliques?|independent set|vertex cover|subgraphs?|tree|forest|spanning|cut[\s-]vertex|bridge)\b/i,
+    "Combinatorics: counting, recurrence relations, generating functions": /\b(combinator|permut|combinat|pigeonhole|recurrence|generating function|binomial|derangement|inclusion[\s-]exclusion|ways to|how many|number of|arrange|select|choose|coefficient of)\b/i,
+
+    // EM - Linear Algebra
+    "Matrices and determinants": /\b(matri(x|ces)|determinants?|rank|trace|transpose|invertible|singular|nonsingular|orthogonal|symmetric|skew[\s-]symmetric|adjoint|inverse of)\b/i,
+    "System of linear equations": /\b(linear equations?|system of|consistent|inconsistent|unique solution|infinite(ly)? many|no solution|augmented|gaussian|echelon|homogeneous|null space|ax\s*=\s*b)\b/i,
+    "Eigenvalues and eigenvectors": /\b(eigen\s*values?|eigen\s*vectors?|characteristic (polynomial|equation)|diagonaliz|spectral)\b/i,
+    "LU decomposition": /\b(lu[\s-]decomposition|lu[\s-]factorization|lower triangular|upper triangular)\b/i,
+
+    // EM - Calculus
+    "Limits, continuity and differentiability": /\b(limits?|lim\s|continui|continuous|differentiab|derivative|l'?\s*h[oô]pital|taylor|maclaurin|series)\b/i,
+    "Maxima and minima": /\b(maxima|minima|maximum|minimum|critical point|stationary point|inflection|second derivative|extremum|extrema)\b/i,
+    "Mean value theorem": /\b(mean value|rolle|lagrange|cauchy)\b/i,
+    "Integration": /\b(integrat|integral|definite|indefinite|area under|antiderivative)\b/i,
+
+    // EM - Probability and Statistics
+    "Random variables": /\b(random variables?|pmf|pdf|cdf|probability (mass|density|distribution) function|cumulative|discrete|continuous|independent random|joint)\b/i,
+    "Uniform, normal, exponential, Poisson and binomial distributions": /\b(uniform|normal|gaussian|exponential|poisson|binomial|bernoulli|geometric)\b/i,
+    "Mean, median, mode and standard deviation": /\b(mean|median|mode|standard deviation|variance|expectation|expected value|e\[x\]|var\(|covariance|correlation)\b/i,
+    "Conditional probability and Bayes theorem": /\b(conditional|bayes|given that|posterior|prior|independent events?|mutually exclusive|total probability|toss|dice|die|coin|urn|cards?|bags?)\b/i,
+
+    // DL - Boolean Algebra and Circuits
+    "Boolean algebra": /\b(boolean|de\s*morgan|minterm|maxterm|sop|pos|sum of products|product of sums|xor|xnor|nand|nor|gate|gates|complement|literal|implicant)\b/i,
+    "Combinational circuits": /\b(combinational|multiplexer|mux|demux|demultiplexer|decoder|encoder|adder|half[\s-]adder|full[\s-]adder|subtractor|comparator|carry|lookahead|ripple|priority)\b/i,
+    "Sequential circuits": /\b(sequential|flip[\s-]?flop|latch|sr|jk|d[\s-]?ff|t[\s-]?ff|counter|register|shift register|state (machine|diagram|table)|mealy|moore|clock|synchronous|asynchronous|ripple counter)\b/i,
+    "Minimization": /\b(minimiz|k[\s-]?map|karnaugh|quine|mccluskey|prime implicant|essential|don'?t[\s-]care|simplify|minimal)\b/i,
+
+    // DL - Number Representations
+    "Number representations and computer arithmetic (fixed and floating point)": /\b(number representation|binary|octal|hexadecimal|2'?s complement|two'?s complement|1'?s complement|signed|unsigned|fixed[\s-]point|floating[\s-]point|ieee[\s-]?754|mantissa|exponent|sign bit|overflow|underflow|bias|base[\s-]?\d+|radix)\b/i,
+
+    // COA - Machine Instructions and Addressing
+    "Machine instructions and addressing modes": /\b(addressing mode|immediate|direct|indirect|indexed|base[\s-]register|pc[\s-]relative|auto[\s-]?increment|instruction (format|set|size|length)|opcode|operand|register|risc|cisc|endian)\b/i,
+    "ALU, data-path and control unit": /\b(\balu\b|arithmetic logic|data[\s-]?path|control unit|microprogram|hardwired|control signal|program counter|\bpc\b|accumulator|flag|carry|zero flag|stack pointer)\b/i,
+
+    // COA - Pipelining and Hazards
+    "Instruction pipelining": /\b(pipelin|stage|throughput|speedup|clock cycle|cpi|latch|if|id|ex|mem|wb|non[\s-]?pipelined)\b/i,
+    "Pipeline hazards": /\b(hazard|stall|bubble|forwarding|bypass|data hazard|control hazard|structural hazard|branch (prediction|penalty|delay)|raw|war|waw)\b/i,
+
+    // COA - Memory Hierarchy and I/O
+    "Cache memory": /\b(cache|hit|miss|tag|set[\s-]associative|direct[\s-]mapped|fully associative|write[\s-]back|write[\s-]through|lru|replacement|block size|offset|index bits)\b/i,
+    "Main memory and secondary storage": /\b(main memory|dram|sram|ram|rom|disk|hard disk|track|sector|cylinder|rotational|seek time|latency|transfer rate|memory chip|bandwidth)\b/i,
+    "I/O interface (interrupt and DMA mode)": /\b(i\/o|interrupt|dma|direct memory access|cycle stealing|burst mode|polling|programmed i\/o|memory[\s-]mapped|isolated i\/o|daisy chain)\b/i,
+
+    // PDS - Programming in C
+    "Programming in C": /\b(printf|scanf|pointer|malloc|calloc|free|struct|union|typedef|static|extern|volatile|switch|loop|for\s*\(|while\s*\(|sizeof|array|string|char|int\s|void\s|main\s*\(|output of the following c)\b/i,
+    "Recursion": /\b(recurs|base case|stack frame|activation record|tail recurs|tower of hanoi|fibonacci|f\s*\(\s*n)\b/i,
+
+    // PDS - Data Structures
+    "Arrays, stacks, queues, linked lists": /\b(array|stack|queue|circular queue|deque|linked list|singly|doubly|infix|postfix|prefix|push|pop|enqueue|dequeue|fifo|lifo|row[\s-]major|column[\s-]major)\b/i,
+    "Trees, binary search trees": /\b(tree|binary tree|bst|binary search tree|avl|inorder|preorder|postorder|traversal|leaf|leaves|height|depth|root|subtree|balanced)\b/i,
+    "Binary heaps": /\b(heap|min[\s-]?heap|max[\s-]?heap|heapify|priority queue|extract[\s-]?min|extract[\s-]?max|heap[\s-]?sort)\b/i,
+    "Graphs": /\b(graph|adjacency|matrix|list|directed|undirected|dag|topological|cycle|connected|degree|bipartite)\b/i,
+
+    // ALGO - Asymptotic Analysis
+    "Asymptotic worst case time and space complexity": /\b(asymptotic|worst[\s-]case|best[\s-]case|average[\s-]case|time complexity|space complexity|big[\s-]?o|omega|theta|o\(|θ\(|ω\(|running time|recurrence|master theorem|t\(n\))\b/i,
+    "Searching, sorting, hashing": /\b(search|binary search|linear search|sort|quicksort|mergesort|merge sort|quick sort|insertion sort|bubble sort|selection sort|counting sort|radix sort|inversion|hash|hashing|collision|probing|chaining|load factor)\b/i,
+
+    // ALGO - Algorithm Design Techniques
+    "Greedy algorithms": /\b(greedy|huffman|fractional knapsack|activity selection|job sequencing|optimal merge)\b/i,
+    "Dynamic programming": /\b(dynamic programming|\bdp\b|memoiz|optimal substructure|overlapping subproblems|0\/1 knapsack|matrix chain|lcs|longest common subsequence|floyd|bellman|edit distance|rod cutting)\b/i,
+    "Divide-and-conquer": /\b(divide[\s-]and[\s-]conquer|merge|quicksort|binary search|strassen|karatsuba|median of medians|closest pair)\b/i,
+
+    // ALGO - Graph Algorithms
+    "Graph traversals": /\b(travers|bfs|dfs|breadth[\s-]first|depth[\s-]first|discovery|finish time|back edge|cross edge|tree edge|topological|strongly connected|scc)\b/i,
+    "Minimum spanning trees": /\b(minimum spanning tree|\bmst\b|kruskal|prim|cut property|light edge|spanning tree)\b/i,
+    "Shortest paths": /\b(shortest path|dijkstra|bellman[\s-]ford|floyd[\s-]warshall|all[\s-]pairs|single[\s-]source|negative (weight|cycle)|relaxation)\b/i,
+
+    // TOC - Regular Languages and Finite Automata
+    "Regular expressions and finite automata": /\b(regular expression|regex|finite automata|dfa|nfa|epsilon|ε|moore|mealy|myhill[\s-]nerode|minimal dfa|state|transition|regular language)\b/i,
+    "Pumping lemma for regular languages": /\b(pumping lemma|non[\s-]?regular|not regular|pumping length)\b/i,
+
+    // TOC - Context-Free Languages and Pushdown Automata
+    "Context-free grammars and push-down automata": /\b(context[\s-]?free|cfg|pda|push[\s-]?down|dpda|npda|ambiguous|ambiguity|chomsky|greibach|cnf|gnf|derivation|parse tree|production)\b/i,
+    "Regular and context-free languages": /\b(closure|closed under|intersection|union|complement|kleene|cfl|dcfl|regular|subset|decidable|cyk)\b/i,
+
+    // TOC - Turing Machines and Undecidability
+    "Turing machines": /\b(turing machine|\btm\b|tape|halt|halting|recursive|recursively enumerable|\bre\b|decider|recognizer|enumerator)\b/i,
+    "Undecidability": /\b(undecidable|decidable|rice'?s? theorem|halting problem|reduction|post correspondence|pcp|semi[\s-]?decidable|uncountable|diagonalization)\b/i,
+
+    // CD - Lexical Analysis and Parsing
+    "Lexical analysis": /\b(lexical|lexer|scanner|token|lexeme|regular expression|longest match|maximal munch)\b/i,
+    "Parsing": /\b(pars|ll\(1\)|lr\(0\)|slr|lalr|lr\(1\)|shift[\s-]reduce|reduce[\s-]reduce|first\(|follow\(|left recursion|left factoring|top[\s-]down|bottom[\s-]up|predictive|operator precedence|handle|viable prefix)\b/i,
+    "Syntax-directed translation": /\b(syntax[\s-]directed|sdt|sdd|synthesized|inherited|attribute|s[\s-]attributed|l[\s-]attributed|semantic rule|annotated parse tree)\b/i,
+
+    // CD - Code Generation and Runtime
+    "Runtime environments": /\b(runtime|activation record|stack frame|static link|dynamic link|access link|control link|heap|garbage|parameter passing|call by|lexical scoping|dynamic scoping)\b/i,
+    "Intermediate code generation": /\b(intermediate code|three[\s-]address|3[\s-]address|tac|quadruple|triple|abstract syntax tree|ast|dag|static single assignment|ssa|backpatching)\b/i,
+
+    // CD - Code Optimization and Data Flow Analysis
+    "Local optimisation": /\b(local optimi|basic block|peephole|dead code|constant folding|strength reduction|algebraic|loop invariant|code motion)\b/i,
+    "Data flow analyses: constant propagation, liveness analysis, common sub expression elimination": /\b(data[\s-]?flow|constant propagation|liveness|live variable|common sub[\s-]?expression|reaching definition|available expression|gen|kill|in\[|out\[|dominator)\b/i,
+
+    // OS - Processes, Threads and Concurrency
+    "System calls, processes, threads": /\b(system call|fork|exec|wait|process|pcb|context switch|thread|user[\s-]level|kernel[\s-]level|ready|running|blocked|zombie|orphan)\b/i,
+    "Inter-process communication": /\b(ipc|inter[\s-]?process|pipe|shared memory|message passing|signal|socket|fifo)\b/i,
+    "Concurrency and synchronization": /\b(concurren|synchroniz|critical section|mutex|semaphore|wait\(|signal\(|p\(|v\(|peterson|dekker|race condition|atomic|test[\s-]and[\s-]set|monitor|producer|consumer|dining|reader)\b/i,
+    "Deadlock": /\b(deadlock|starvation|banker|resource allocation|rag|wait[\s-]for|circular wait|hold and wait|no preemption|mutual exclusion|safe state|unsafe)\b/i,
+
+    // OS - CPU and I/O Scheduling
+    "CPU scheduling": /\b(cpu scheduling|fcfs|sjf|srtf|round robin|rr|priority|turnaround|waiting time|response time|throughput|gantt|preemptive|non[\s-]preemptive|aging|convoy)\b/i,
+    "I/O scheduling": /\b(i\/o scheduling|disk scheduling|seek|fcfs|sstf|scan|c[\s-]?scan|look|c[\s-]?look|track|arm|head)\b/i,
+
+    // OS - Memory Management and File Systems
+    "Memory management and virtual memory": /\b(virtual memory|paging|page fault|page table|tlb|translation lookaside|segmentation|thrashing|working set|lru|fifo|optimal|belady|internal fragmentation|external fragmentation|best fit|first fit|worst fit|frame|page replacement)\b/i,
+    "File systems": /\b(file system|inode|i[\s-]?node|fat|contiguous|linked|indexed|directory|unix|block|direct pointer|indirect pointer|double indirect|triple indirect|superblock)\b/i,
+
+    // DB - ER and Relational Model
+    "ER-model": /\b(er[\s-]?model|entity|relationship|weak entity|strong entity|cardinality|participation|total participation|partial participation|generalization|specialization|aggregation|er diagram)\b/i,
+    "Relational model: relational algebra, tuple calculus, SQL": /\b(relational algebra|tuple (relational )?calculus|domain calculus|sql|select|from|where|group by|having|order by|join|natural join|outer join|division|project|σ|π|⋈|nested|correlated|exists|in\s*\(|count|sum|avg)\b/i,
+    "Integrity constraints": /\b(integrity|constraint|primary key|foreign key|candidate key|superkey|unique|not null|check|referential|cascade|set null|restrict|domain constraint)\b/i,
+
+    // DB - Database Design and Indexing
+    "Normal forms": /\b(normal form|1nf|2nf|3nf|bcnf|boyce[\s-]codd|functional dependenc|canonical cover|closure|attribute closure|lossless|dependency preserv|armstrong|multivalued)\b/i,
+    "File organization, indexing (e.g., B and B+ trees)": /\b(b[\s-]?tree|b\+[\s-]?tree|b\+|index|indexing|primary index|secondary index|clustering|dense|sparse|block|record|bucket|order of|fanout|leaf node|internal node)\b/i,
+
+    // DB - Transactions and Concurrency Control
+    "Transactions": /\b(transaction|acid|atomicity|consistency|isolation|durability|commit|rollback|abort|schedule|serial|serializab|conflict serializab|view serializab|precedence graph|recoverable|cascadeless|strict)\b/i,
+    "Concurrency control": /\b(concurrency control|lock|two[\s-]phase|2pl|strict 2pl|rigorous|timestamp|thomas|deadlock|wait[\s-]die|wound[\s-]wait|shared lock|exclusive lock|phantom|dirty read|lost update)\b/i,
+
+    // CN - Layering and Data Link Layer
+    "Concept of layering: OSI and TCP/IP Protocol Stacks": /\b(osi|layer|tcp\/ip|physical|data link|network|transport|session|presentation|application|encapsulation|header|pdu|frame|packet|segment)\b/i,
+    "Basics of packet, circuit and virtual circuit-switching": /\b(packet[\s-]switch|circuit[\s-]switch|virtual circuit|datagram|store[\s-]and[\s-]forward|propagation delay|transmission delay|queuing delay)\b/i,
+    "Data link layer: framing, error detection, Medium Access Control, Ethernet bridging": /\b(framing|bit stuffing|byte stuffing|crc|cyclic redundancy|checksum|parity|hamming|mac|aloha|csma|cd|ca|backoff|ethernet|bridge|switch|spanning tree|stop[\s-]and[\s-]wait|sliding window|go[\s-]back[\s-]n|selective repeat)\b/i,
+
+    // CN - Network Layer and Routing
+    "Routing protocols: shortest path, flooding, distance vector and link state routing": /\b(routing|shortest path|flooding|distance vector|link state|bellman|dijkstra|rip|ospf|bgp|count[\s-]to[\s-]infinity|split horizon|forwarding table)\b/i,
+    "Fragmentation and IP addressing, IPv4, CIDR notation": /\b(fragment|mtu|offset|mf bit|df bit|ipv4|cidr|subnet|mask|supernet|classless|classful|class [abc]|broadcast address|host|ip address)\b/i,
+    "Basics of IP support protocols (ARP, DHCP, ICMP)": /\b(\barp\b|\brarp\b|\bdhcp\b|\bicmp\b|address resolution|ping|traceroute|ttl exceeded|lease)\b/i,
+    "Network Address Translation (NAT)": /\b(\bnat\b|network address translation|private ip|public ip|port translation|pat)\b/i,
+
+    // CN - Transport and Application Layers
+    "Transport layer: flow control and congestion control, UDP, TCP, sockets": /\b(transport|tcp|udp|flow control|congestion control|slow start|congestion avoidance|cwnd|rwnd|ssthresh|three[\s-]way handshake|syn|ack|fin|sequence number|acknowledgement|socket|port|wraparound|aimd)\b/i,
+    "Application layer protocols: DNS, SMTP, HTTP, FTP, Email": /\b(\bdns\b|\bsmtp\b|\bhttp\b|\bftp\b|\bpop3\b|\bimap\b|email|persistent|non[\s-]persistent|domain name|iterative|recursive|port 80|port 25|port 53|port 21)\b/i,
+
+    // GA - Verbal Ability
+    "English grammar": /\b(grammar|tense|verb|noun|pronoun|adjective|adverb|preposition|conjunction|article|error|grammatically|correct sentence|passive|active|clause|phrase)\b/i,
+    "Sentence completion and vocabulary": /\b(blank|fill in|closest in meaning|synonym|antonym|opposite in meaning|meaning|idiom|vocabulary|appropriate|word|phrase|sentence)\b/i,
+    "Critical reasoning and verbal deduction": /\b(passage|infer|inference|conclu|assumption|argument|statement|strengthen|weaken|contradict|according to|author|implies|deduc)\b/i,
+
+    // GA - Quantitative and Analytical Aptitude
+    "Numerical computation and estimation": /\b(percent|percentage|ratio|proportion|profit|loss|interest|average|speed|distance|time|work|pipe|cistern|age|remainder|divisib|digit|equation|solve|value of|log|exponent)\b/i,
+    "Numerical reasoning and data interpretation": /\b(table|chart|graph|bar|pie|line|data|distribution|total|increase|decrease|percentage change|maximum|minimum|series|sequence|pattern|missing number)\b/i,
+    "Analytical and spatial reasoning": /\b(cube|dice|fold|unfold|mirror|rotation|shape|triangle|square|circle|area|volume|perimeter|direction|north|south|east|west|blood|relation|seating|arrangement|puzzle|clock|calendar|coding|decoding|syllogism)\b/i
+  };
+
+  function matchesSubtopic(q, subtopicName) {
+    if (!subtopicName || subtopicName === 'all') return true;
+    if (q.subtopic && q.subtopic === subtopicName) return true;
+    const cleanQ = (q.question || '').replace(/<[^>]+>/g, '');
+    const hay = cleanQ + ' ' + (q.options || []).join(' ') + ' ' + (q.explanation || '');
+    const rx = SUBTOPIC_PATTERNS[subtopicName];
+    if (rx) return rx.test(hay);
+
+    // Fallback keyword match for any custom subtopics
+    const needle = subtopicName.toLowerCase().replace(/[()]/g, ' ');
+    if (hay.toLowerCase().includes(needle.trim())) return true;
+    const subKeywords = needle.split(/[,:;]|\s+and\s+/).map(k => k.trim()).filter(k => k.length > 2);
+    return subKeywords.some(kw => {
+      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`\\b${escaped}\\b`, 'i').test(hay);
+    });
+  }
+
   function syncTopicDropdowns() {
     const subjSelect = document.getElementById('topic-subject-select');
     const topicSelect = document.getElementById('topic-topic-select');
@@ -1386,10 +1556,12 @@
     if (subtopicSelect) {
       const top = subj ? (subj.topics || []).find(t => t.id === state.topicMode.topic) : null;
       const subs = top ? (top.subtopics || []) : [];
-      subtopicSelect.innerHTML = '<option value="all">All Subtopics</option>' +
+      const topicQs = QUESTIONS.filter(q => q.topic === state.topicMode.topic);
+      subtopicSelect.innerHTML = `<option value="all">All Subtopics (${topicQs.length})</option>` +
         subs.map(sb => {
           const isImp = isSubtopicImportant(sb);
-          return `<option value="${sb}">${isImp ? '⭐ ' : ''}${sb}</option>`;
+          const cnt = topicQs.filter(q => matchesSubtopic(q, sb)).length;
+          return `<option value="${sb}">${isImp ? '⭐ ' : ''}${sb} (${cnt})</option>`;
         }).join('');
       subtopicSelect.value = state.topicMode.subtopic || 'all';
     }
@@ -1489,16 +1661,15 @@
       if (errorModeBtn) errorModeBtn.classList.add('active');
     } else {
       let filtered = QUESTIONS.filter(q => q.topic === state.topicMode.topic);
+      state.topicMode.subtopicTotalTopicCount = filtered.length;
+      state.topicMode.subtopicFallback = false;
       if (state.topicMode.subtopic && state.topicMode.subtopic !== 'all') {
-        const needle = state.topicMode.subtopic.toLowerCase();
-        const subKeywords = needle.split(/[,:;]|\band\b/).map(k => k.trim()).filter(k => k.length > 2);
-        const matched = filtered.filter(q => {
-          const cleanQ = (q.question || '').replace(/<[^>]+>/g, '');
-          const hay = (cleanQ + ' ' + (q.options || []).join(' ') + ' ' + (q.explanation || '')).toLowerCase();
-          if (hay.includes(needle)) return true;
-          return subKeywords.some(kw => hay.includes(kw));
-        });
-        if (matched.length > 0) filtered = matched;
+        const matched = filtered.filter(q => matchesSubtopic(q, state.topicMode.subtopic));
+        if (matched.length > 0) {
+          filtered = matched;
+        } else {
+          state.topicMode.subtopicFallback = true;
+        }
       }
       state.topicMode.activeList = filtered;
       if (errorModeBtn) errorModeBtn.classList.remove('active');
@@ -1646,7 +1817,27 @@
     const historyBannerHtml = buildHistoryBannerHtml(q, existingSol, isRevisitedWrong || isRetaking);
     const checkBtnLabel = showEvaluation ? 'Re-check' : 'Check Answer';
 
+    let subtopicStatusHtml = '';
+    if (state.topicMode.subtopic && state.topicMode.subtopic !== 'all' && !state.topicMode.isErrorMode && !state.topicMode.isSpacedReviewMode) {
+      if (state.topicMode.subtopicFallback) {
+        subtopicStatusHtml = `
+          <div class="subtopic-status-banner is-fallback">
+            <span>No text-matched questions found for <strong>${state.topicMode.subtopic}</strong> (older PYQs may be image-only). Showing all ${totalCount} topic questions.</span>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-clear-subtopic-filter">Reset Filter</button>
+          </div>
+        `;
+      } else {
+        subtopicStatusHtml = `
+          <div class="subtopic-status-banner">
+            <span>Subtopic Filter: <strong>${state.topicMode.subtopic}</strong> &bull; ${totalCount} of ${state.topicMode.subtopicTotalTopicCount} questions</span>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-clear-subtopic-filter">Clear Filter</button>
+          </div>
+        `;
+      }
+    }
+
     container.innerHTML = `
+      ${subtopicStatusHtml}
       <div class="question-card" data-qid="${q.id}">
         <div class="q-header-meta">
           <div class="q-badge-group">
@@ -1691,6 +1882,17 @@
         </div>
       </div>
     `;
+
+    // Bind Clear/Reset Subtopic Filter button
+    const clearSubBtn = document.getElementById('btn-clear-subtopic-filter');
+    if (clearSubBtn) {
+      clearSubBtn.addEventListener('click', () => {
+        state.topicMode.subtopic = 'all';
+        const subSelect = document.getElementById('topic-subtopic-select');
+        if (subSelect) subSelect.value = 'all';
+        loadTopicQuestions();
+      });
+    }
 
     // Bind History toggle
     const histHeader = container.querySelector('.q-history-header');

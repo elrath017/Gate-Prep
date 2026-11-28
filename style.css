@@ -2044,6 +2044,31 @@ button, input, select, textarea {
   padding-top: var(--space-3);
 }
 
+/* Subtopic Filter Status Banner */
+.subtopic-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px 14px;
+  margin-bottom: var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-teal, #14b8a6);
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.subtopic-status-banner strong {
+  color: var(--text-primary);
+}
+
+.subtopic-status-banner.is-fallback {
+  border-left-color: var(--accent-amber);
+  background: rgba(245, 158, 11, 0.08);
+}
+
 /* Attempt History & Wrong-Answer Revisit Banner */
 .q-history-banner {
   margin: var(--space-2) 0 var(--space-3) 0;
