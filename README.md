@@ -41,7 +41,14 @@
 
 ---
 
-### 6. Dual Themes: "Night Observatory" & "Paper"
+### 6. Optional Cloud Sync (PC & Phone)
+*Use as a guest with local storage, or sign in with Google / Email to sync solved PYQs, bookmarks, streaks, and mock history across your PC and phone.*
+
+![Cloud Progress Sync](screenshots/13_cloud_sync_night.png)
+
+---
+
+### 7. Dual Themes: "Night Observatory" & "Paper"
 *Switch between the deep ink-navy "Night Observatory" theme for evening study and the warm off-white "Paper" theme for daytime sessions.*
 
 ![Paper Theme](screenshots/02_today_paper.png)
@@ -50,7 +57,8 @@
 
 ## ⚡ Key Highlights
 
-- **100% Client-Side & Private:** Zero backend server, zero tracking. All test results, custom exam dates, bookmarks, and solved states persist in your browser's `localStorage`.
+- **Offline-First + Optional Cloud Sync:** Works 100% locally as a guest in `localStorage`, or sign in (Google / Email) via Firebase Auth & Cloud Firestore to sync progress across PC and phone.
+- **Smart Subtopic Filtering:** Filter Topic Practice by syllabus subtopics with live question counts and domain-aware keyword matching.
 - **Keyboard-Driven Study:** Rapid question solving using keyboard shortcuts (`1`–`4` to pick options, `Enter` to check, `N` for next question, `B` to bookmark, and `Focus Mode` with built-in Pomodoro timer).
 - **GATE Scoring Engine:** Exact marking formulas:
   - **MCQ:** $+1$ / $-\frac{1}{3}$ for 1-mark questions, $+2$ / $-\frac{2}{3}$ for 2-mark questions.
@@ -65,17 +73,29 @@
    ```bash
    git clone https://github.com/elrath017/gate-cs-2027.git
    ```
-2. Open `index.html` in any modern web browser (Chrome, Edge, Firefox, Safari).
-3. **That's it!** No `npm install`, Node.js, or local web server required.
+2. *(Optional, for Cloud Sync)* Copy `firebase-config.example.js` to `firebase-config.js` and fill in your Firebase Web App config (ignored by Git via `.gitignore`).
+3. Open `index.html` in any modern web browser (or serve locally with `npx serve .` for Google Sign-In).
 
 ---
 
-## 🌐 Deploy to GitHub Pages (Free)
+## 🌐 Deploy to GitHub Pages & Manage Secrets
 
-1. Push this repository to your GitHub account.
-2. In your repository, navigate to **Settings** → **Pages**.
-3. Under **Build and deployment**:
-   - Set **Source** to `Deploy from a branch`.
-   - Set **Branch** to `main` and folder to `/ (root)`.
-   - Click **Save**.
+`firebase-config.js` is excluded in `.gitignore` and injected automatically at deploy time via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
+
+1. Push this repository to GitHub.
+2. *(Optional, for Cloud Sync)* In your GitHub repo, go to **Settings** → **Secrets and variables** → **Actions** → **New repository secret**:
+   - **Name:** `FIREBASE_CONFIG`
+   - **Value:** Your Firebase Web App JSON config, e.g.:
+     ```json
+     {
+       "apiKey": "...",
+       "authDomain": "your-project.firebaseapp.com",
+       "projectId": "your-project",
+       "storageBucket": "your-project.firebasestorage.app",
+       "messagingSenderId": "...",
+       "appId": "..."
+     }
+     ```
+   - *(Also add `<your-username>.github.io` under **Firebase Console → Authentication → Settings → Authorized domains**, and deploy [`firestore.rules`](firestore.rules) to Firestore.)*
+3. In your GitHub repo, go to **Settings** → **Pages** → **Build and deployment** and set **Source** to **GitHub Actions**.
 4. Your study app will be live at `https://<your-username>.github.io/<repo-name>/`.

@@ -1,0 +1,131 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (must match Firebase Auth UID)
+    // Fields:
+    //   - progress: map (required, max 13 keys) - client study state:
+    //       solvedQuestions, bookmarkedQids, completedTopics,
+    //       completedSubtopics, planOverrides, sliderGoal, examDate,
+    //       dailyActivity, restTokens, userXp, mockHistory, theme,
+    //       updatedAt
+    //   - email: string (optional, max 254 chars, empty or valid email)
+    //   - displayName: string (optional, max 100 chars)
+    //   - updatedAt: number (int/float) or timestamp (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns this user document
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate required fields exist on the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only allowed top-level fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate optional string field with length bounds
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate optional email field (allows empty string if auth provider omits email)
+    function isValidOptionalEmail(field) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() <= 254 &&
+         (request.resource.data[field] == "" || isValidEmail(request.resource.data[field])));
+    }
+
+    // Validate optional updatedAt field (int, float/number, or Firestore timestamp)
+    function isValidOptionalUpdatedAt(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] is number ||
+        request.resource.data[field] is timestamp;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidProgress(progress) {
+      let allowedProgressKeys = [
+        'solvedQuestions',
+        'bookmarkedQids',
+        'completedTopics',
+        'completedSubtopics',
+        'planOverrides',
+        'sliderGoal',
+        'examDate',
+        'dailyActivity',
+        'restTokens',
+        'userXp',
+        'mockHistory',
+        'theme',
+        'updatedAt'
+      ];
+      return progress is map &&
+        progress.size() <= 13 &&
+        progress.keys().hasOnly(allowedProgressKeys);
+    }
+
+    function isValidUserDoc(data) {
+      return hasOnlyAllowedFields(['progress', 'email', 'displayName', 'updatedAt']) &&
+        hasRequiredFields(['progress']) &&
+        isValidProgress(data.progress) &&
+        isValidOptionalEmail('email') &&
+        isValidOptionalString('displayName', 0, 100) &&
+        isValidOptionalUpdatedAt('updatedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Only the authenticated owner may read their own document; deny collection list queries
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      // Enforce schema & type validation on both create and update
+      allow create: if isOwner(userId) && isValidUserDoc(request.resource.data);
+      allow update: if isOwner(userId) && isValidUserDoc(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny all other collections and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

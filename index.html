@@ -130,6 +130,11 @@
             <span class="chip-val" id="header-solved-val">0 / 1560</span>
           </div>
 
+          <button type="button" class="stat-chip auth-chip" id="btn-auth-status" title="Sign in to sync progress across PC & phone">
+            <span class="auth-dot" id="auth-status-dot"></span>
+            <span class="chip-val" id="header-auth-label">Sign In</span>
+          </button>
+
           <!-- Mobile Header Quick Actions (Theme & Focus) -->
           <div class="header-mobile-actions">
             <button class="mobile-tool-btn" id="mobile-btn-toggle-theme" title="Toggle Night / Paper Theme">📜</button>
@@ -786,6 +791,90 @@
     </div>
   </div>
 
+  <!-- Account & Cloud Sync Modal -->
+  <div class="modal-overlay hidden" id="modal-auth">
+    <div class="modal-card auth-modal-card">
+      <div class="auth-modal-header">
+        <div>
+          <h3>Cloud Progress Sync</h3>
+          <p class="auth-modal-sub">Sign in to sync your solved PYQs, bookmarks, streaks, and mock history across PC and phone.</p>
+        </div>
+        <button type="button" class="btn-icon-close" id="btn-close-auth-modal" aria-label="Close">✕</button>
+      </div>
+
+      <!-- Unconfigured Firebase Notice -->
+      <div class="auth-setup-notice hidden" id="auth-setup-notice">
+        <strong>Firebase Setup Required</strong>
+        <p>Add your Firebase Web App config to <code>firebase-config.js</code> and enable <strong>Google</strong> &amp; <strong>Email/Password</strong> in Firebase Authentication to activate cross-device sync.</p>
+      </div>
+
+      <!-- Error / Info Feedback -->
+      <div class="auth-feedback hidden" id="auth-feedback"></div>
+
+      <!-- Signed-Out View -->
+      <div id="auth-signed-out-view">
+        <button type="button" class="btn auth-google-btn" id="btn-auth-google">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+          </svg>
+          Continue with Google
+        </button>
+
+        <div class="auth-divider"><span>or with email</span></div>
+
+        <div class="auth-mode-tabs">
+          <button type="button" class="auth-tab-btn active" id="tab-auth-signin">Sign In</button>
+          <button type="button" class="auth-tab-btn" id="tab-auth-signup">Create Account</button>
+        </div>
+
+        <form id="auth-email-form" class="auth-form">
+          <div class="auth-field hidden" id="auth-name-field">
+            <label for="auth-input-name">Display Name</label>
+            <input type="text" id="auth-input-name" class="custom-select" placeholder="e.g. Rahul">
+          </div>
+          <div class="auth-field">
+            <label for="auth-input-email">Email</label>
+            <input type="email" id="auth-input-email" class="custom-select" placeholder="you@example.com" required>
+          </div>
+          <div class="auth-field">
+            <label for="auth-input-password">Password</label>
+            <input type="password" id="auth-input-password" class="custom-select" placeholder="Minimum 6 characters" required minlength="6">
+          </div>
+          <div class="auth-form-actions">
+            <button type="button" class="btn-link-subtle" id="btn-auth-forgot">Forgot password?</button>
+            <button type="submit" class="btn btn-primary" id="btn-auth-submit">Sign In</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Signed-In Profile View -->
+      <div id="auth-signed-in-view" class="hidden">
+        <div class="auth-profile-card">
+          <div class="auth-avatar" id="auth-profile-avatar">U</div>
+          <div class="auth-profile-info">
+            <strong id="auth-profile-name">Student</strong>
+            <span id="auth-profile-email">user@example.com</span>
+            <span class="auth-sync-badge" id="auth-profile-sync-status">Synced with Cloud</span>
+          </div>
+        </div>
+        <div class="auth-signed-in-actions">
+          <button type="button" class="btn btn-secondary" id="btn-auth-sync-now">↻ Sync Now</button>
+          <button type="button" class="btn btn-secondary" id="btn-auth-logout">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDKs (Compat v10 for universal file:// + GitHub Pages support) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <!-- Firebase Config & Cloud Sync -->
+  <script src="firebase-config.js"></script>
+  <script src="cloud-sync.js"></script>
   <!-- Load Offline Dataset Script -->
   <script src="data/dataset.js"></script>
   <!-- Application Main Controller Script -->

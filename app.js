@@ -41,6 +41,9 @@
   function setStorage(key, val) {
     try {
       localStorage.setItem(key, JSON.stringify(val));
+      if (window.GATE_CLOUD && typeof window.GATE_CLOUD.schedulePush === 'function') {
+        window.GATE_CLOUD.schedulePush();
+      }
     } catch (e) {
       console.warn('LocalStorage save failed:', e);
     }
@@ -166,6 +169,7 @@
     setupNavigation();
     initThemeToggle();
     initExamDateModal();
+    initAuthModal();
     initFocusModeAndPomodoro();
     initKeyboardShortcuts();
     initConfetti();
@@ -3428,6 +3432,341 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       confettiAnimationId = null;
     }
+  }
+
+  // =========================================================================
+  // 14. CLOUD AUTH & PROGRESS SYNC BRIDGE
+  // =========================================================================
+  function exportLocalProgress() {
+    return {
+      sliderGoal: state.sliderGoal,
+      planOverrides: state.planOverrides,
+      completedTopics: Array.from(state.completedTopics),
+      completedSubtopics: Array.from(state.completedSubtopics),
+      bookmarkedQids: Array.from(state.bookmarkedQids),
+      solvedQuestions: state.solvedQuestions,
+      mockHistory: state.mockHistory,
+      theme: state.theme,
+      examDate: state.examDate,
+      dailyActivity: state.dailyActivity,
+      restTokens: state.restTokens,
+      userXp: state.userXp
+    };
+  }
+
+  function mergeSolvedEntry(localEntry, remoteEntry) {
+    if (!localEntry) return remoteEntry;
+    if (!remoteEntry) return localEntry;
+    const localTs = localEntry.timestamp || 0;
+    const remoteTs = remoteEntry.timestamp || 0;
+    const primary = remoteTs >= localTs ? { ...remoteEntry } : { ...localEntry };
+
+    // Merge attempt histories cleanly without duplicates
+    const combinedHist = [...(localEntry.history || []), ...(remoteEntry.history || [])];
+    const seen = new Set();
+    const dedupedHist = [];
+    combinedHist
+      .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0))
+      .forEach(item => {
+        const key = `${item.timestamp || 0}_${JSON.stringify(item.studentAns)}_${!!item.correct}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          dedupedHist.push(item);
+        }
+      });
+
+    primary.history = dedupedHist;
+    primary.wrongCount = Math.max(localEntry.wrongCount || 0, remoteEntry.wrongCount || 0);
+    return primary;
+  }
+
+  function mergeRemoteProgress(remote) {
+    if (!remote || typeof remote !== 'object') return;
+
+    // Union sets
+    if (Array.isArray(remote.completedTopics)) {
+      remote.completedTopics.forEach(t => state.completedTopics.add(t));
+      setStorage(STORAGE_KEYS.COMPLETED_TOPICS, Array.from(state.completedTopics));
+    }
+    if (Array.isArray(remote.completedSubtopics)) {
+      remote.completedSubtopics.forEach(s => state.completedSubtopics.add(s));
+      setStorage(STORAGE_KEYS.COMPLETED_SUBTOPICS, Array.from(state.completedSubtopics));
+    }
+    if (Array.isArray(remote.bookmarkedQids)) {
+      remote.bookmarkedQids.forEach(q => state.bookmarkedQids.add(q));
+      setStorage(STORAGE_KEYS.BOOKMARKS, Array.from(state.bookmarkedQids));
+    }
+
+    // Merge solvedQuestions per qid
+    if (remote.solvedQuestions && typeof remote.solvedQuestions === 'object') {
+      const mergedSolved = { ...state.solvedQuestions };
+      Object.keys(remote.solvedQuestions).forEach(qid => {
+        mergedSolved[qid] = mergeSolvedEntry(mergedSolved[qid], remote.solvedQuestions[qid]);
+      });
+      state.solvedQuestions = mergedSolved;
+      setStorage(STORAGE_KEYS.SOLVED_STATE, state.solvedQuestions);
+    }
+
+    // Merge dailyActivity by taking max per date
+    if (remote.dailyActivity && typeof remote.dailyActivity === 'object') {
+      const mergedAct = { ...state.dailyActivity };
+      Object.keys(remote.dailyActivity).forEach(day => {
+        mergedAct[day] = Math.max(mergedAct[day] || 0, remote.dailyActivity[day] || 0);
+      });
+      state.dailyActivity = mergedAct;
+      setStorage(STORAGE_KEYS.DAILY_ACTIVITY, state.dailyActivity);
+    }
+
+    // Merge mockHistory by id or date
+    if (Array.isArray(remote.mockHistory)) {
+      const mockMap = new Map();
+      [...state.mockHistory, ...remote.mockHistory].forEach(m => {
+        const key = m.id || `${m.date}_${m.score}`;
+        if (!mockMap.has(key)) mockMap.set(key, m);
+      });
+      state.mockHistory = Array.from(mockMap.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      setStorage(STORAGE_KEYS.MOCK_HISTORY, state.mockHistory);
+    }
+
+    if (typeof remote.userXp === 'number') {
+      state.userXp = Math.max(state.userXp || 0, remote.userXp);
+      setStorage(STORAGE_KEYS.USER_XP, state.userXp);
+    }
+
+    if (typeof remote.sliderGoal === 'number') {
+      state.sliderGoal = remote.sliderGoal;
+      setStorage(STORAGE_KEYS.GOAL_SLIDER, state.sliderGoal);
+    }
+    if (remote.planOverrides && typeof remote.planOverrides === 'object') {
+      state.planOverrides = { ...state.planOverrides, ...remote.planOverrides };
+      setStorage(STORAGE_KEYS.PLAN_OVERRIDES, state.planOverrides);
+    }
+    if (remote.examDate) {
+      state.examDate = remote.examDate;
+      setStorage(STORAGE_KEYS.EXAM_DATE, state.examDate);
+    }
+    if (remote.restTokens && typeof remote.restTokens === 'object') {
+      state.restTokens = remote.restTokens;
+      setStorage(STORAGE_KEYS.REST_TOKEN, state.restTokens);
+    }
+
+    // Refresh UI across all tabs
+    recalcUserXp();
+    updateHeaderStats();
+    if (typeof renderTodayTab === 'function') renderTodayTab();
+    if (typeof renderPlanTab === 'function') renderPlanTab();
+    if (typeof loadTopicQuestions === 'function') loadTopicQuestions();
+    if (typeof renderAllPyqs === 'function') renderAllPyqs();
+    if (typeof renderMockLobby === 'function') renderMockLobby();
+  }
+
+  let latestCloudStatus = {
+    configured: !!(window.GATE_CLOUD && window.GATE_CLOUD.isConfigured()),
+    user: window.GATE_CLOUD ? window.GATE_CLOUD.getUser() : null,
+    statusText: 'Sign In',
+    mode: 'idle'
+  };
+
+  function renderAuthUI(statusObj) {
+    latestCloudStatus = statusObj || latestCloudStatus;
+    const isCfg = typeof latestCloudStatus.configured === 'boolean'
+      ? latestCloudStatus.configured
+      : !!(window.GATE_CLOUD && window.GATE_CLOUD.isConfigured());
+    const user = latestCloudStatus.user || (window.GATE_CLOUD ? window.GATE_CLOUD.getUser() : null);
+    const { statusText, mode } = latestCloudStatus;
+
+    const headerBtn = document.getElementById('btn-auth-status');
+    const headerLabel = document.getElementById('header-auth-label');
+    const dot = document.getElementById('auth-status-dot');
+
+    if (headerLabel) {
+      if (user) {
+        const shortName = (user.displayName || user.email || 'Account').split('@')[0].split(' ')[0];
+        headerLabel.textContent = mode === 'syncing' ? 'Syncing...' : shortName;
+      } else {
+        headerLabel.textContent = 'Sign In';
+      }
+    }
+    if (dot) {
+      dot.className = 'auth-dot';
+      if (user) {
+        dot.classList.add(mode === 'error' ? 'is-error' : mode === 'syncing' ? 'is-syncing' : 'is-synced');
+      }
+    }
+    if (headerBtn) {
+      headerBtn.title = user
+        ? `Signed in as ${user.email || user.displayName} (${statusText})`
+        : 'Sign in to sync progress across PC & phone';
+    }
+
+    const setupNotice = document.getElementById('auth-setup-notice');
+    const signedOutView = document.getElementById('auth-signed-out-view');
+    const signedInView = document.getElementById('auth-signed-in-view');
+
+    if (setupNotice) setupNotice.classList.toggle('hidden', !!isCfg);
+    if (signedOutView) signedOutView.classList.toggle('hidden', !!user);
+    if (signedInView) signedInView.classList.toggle('hidden', !user);
+
+    if (user) {
+      const nameEl = document.getElementById('auth-profile-name');
+      const emailEl = document.getElementById('auth-profile-email');
+      const avatarEl = document.getElementById('auth-profile-avatar');
+      const syncEl = document.getElementById('auth-profile-sync-status');
+
+      const disp = user.displayName || (user.email ? user.email.split('@')[0] : 'GATE Aspirant');
+      if (nameEl) nameEl.textContent = disp;
+      if (emailEl) emailEl.textContent = user.email || '';
+      if (avatarEl) avatarEl.textContent = disp.charAt(0).toUpperCase();
+      if (syncEl) {
+        syncEl.textContent = mode === 'syncing' ? 'Syncing with cloud...' : mode === 'error' ? 'Sync error — check connection' : 'Synced with Cloud';
+      }
+    }
+  }
+
+  window.GATE_CLOUD_UI = {
+    exportLocalProgress,
+    mergeRemoteProgress,
+    onStatusChange: renderAuthUI
+  };
+
+  function initAuthModal() {
+    const modal = document.getElementById('modal-auth');
+    const openBtn = document.getElementById('btn-auth-status');
+    const closeBtn = document.getElementById('btn-close-auth-modal');
+    const googleBtn = document.getElementById('btn-auth-google');
+    const tabSignIn = document.getElementById('tab-auth-signin');
+    const tabSignUp = document.getElementById('tab-auth-signup');
+    const nameField = document.getElementById('auth-name-field');
+    const submitBtn = document.getElementById('btn-auth-submit');
+    const form = document.getElementById('auth-email-form');
+    const forgotBtn = document.getElementById('btn-auth-forgot');
+    const syncNowBtn = document.getElementById('btn-auth-sync-now');
+    const logoutBtn = document.getElementById('btn-auth-logout');
+    const feedbackEl = document.getElementById('auth-feedback');
+
+    if (!modal || !openBtn) return;
+
+    let isSignUpMode = false;
+
+    const showFeedback = (msg, isError = true) => {
+      if (!feedbackEl) return;
+      if (!msg) {
+        feedbackEl.classList.add('hidden');
+        feedbackEl.textContent = '';
+        return;
+      }
+      feedbackEl.textContent = msg;
+      feedbackEl.classList.remove('hidden', 'is-success', 'is-error');
+      feedbackEl.classList.add(isError ? 'is-error' : 'is-success');
+    };
+
+    openBtn.addEventListener('click', () => {
+      showFeedback('');
+      renderAuthUI(latestCloudStatus);
+      modal.classList.remove('hidden');
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
+    }
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.add('hidden');
+    });
+
+    if (tabSignIn && tabSignUp) {
+      tabSignIn.addEventListener('click', () => {
+        isSignUpMode = false;
+        tabSignIn.classList.add('active');
+        tabSignUp.classList.remove('active');
+        if (nameField) nameField.classList.add('hidden');
+        if (submitBtn) submitBtn.textContent = 'Sign In';
+        showFeedback('');
+      });
+      tabSignUp.addEventListener('click', () => {
+        isSignUpMode = true;
+        tabSignUp.classList.add('active');
+        tabSignIn.classList.remove('active');
+        if (nameField) nameField.classList.remove('hidden');
+        if (submitBtn) submitBtn.textContent = 'Create Account';
+        showFeedback('');
+      });
+    }
+
+    if (googleBtn) {
+      googleBtn.addEventListener('click', async () => {
+        if (!window.GATE_CLOUD) return;
+        showFeedback('');
+        googleBtn.disabled = true;
+        try {
+          await window.GATE_CLOUD.signInWithGoogle();
+          modal.classList.add('hidden');
+        } catch (err) {
+          showFeedback(err.message || 'Google sign-in failed.');
+        } finally {
+          googleBtn.disabled = false;
+        }
+      });
+    }
+
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!window.GATE_CLOUD) return;
+        const email = (document.getElementById('auth-input-email').value || '').trim();
+        const password = document.getElementById('auth-input-password').value || '';
+        const name = (document.getElementById('auth-input-name').value || '').trim();
+        showFeedback('');
+        submitBtn.disabled = true;
+        try {
+          if (isSignUpMode) {
+            await window.GATE_CLOUD.signUpEmail(email, password, name);
+          } else {
+            await window.GATE_CLOUD.signInEmail(email, password);
+          }
+          modal.classList.add('hidden');
+        } catch (err) {
+          showFeedback(err.message || 'Authentication failed.');
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    }
+
+    if (forgotBtn) {
+      forgotBtn.addEventListener('click', async () => {
+        if (!window.GATE_CLOUD) return;
+        const email = (document.getElementById('auth-input-email').value || '').trim();
+        if (!email) {
+          showFeedback('Enter your email address above first to reset your password.');
+          return;
+        }
+        try {
+          await window.GATE_CLOUD.resetPassword(email);
+          showFeedback('Password reset link sent! Check your inbox.', false);
+        } catch (err) {
+          showFeedback(err.message || 'Failed to send reset email.');
+        }
+      });
+    }
+
+    if (syncNowBtn) {
+      syncNowBtn.addEventListener('click', async () => {
+        if (!window.GATE_CLOUD) return;
+        syncNowBtn.disabled = true;
+        await window.GATE_CLOUD.syncNow();
+        syncNowBtn.disabled = false;
+      });
+    }
+
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', async () => {
+        if (!window.GATE_CLOUD) return;
+        await window.GATE_CLOUD.logout();
+        showFeedback('');
+      });
+    }
+
+    renderAuthUI(latestCloudStatus);
   }
 
   // Kickstart on DOM load
