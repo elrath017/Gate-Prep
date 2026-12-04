@@ -3639,6 +3639,8 @@
     const nameField = document.getElementById('auth-name-field');
     const submitBtn = document.getElementById('btn-auth-submit');
     const form = document.getElementById('auth-email-form');
+    const pwdInput = document.getElementById('auth-input-password');
+    const togglePwdBtn = document.getElementById('btn-toggle-password');
     const forgotBtn = document.getElementById('btn-auth-forgot');
     const syncNowBtn = document.getElementById('btn-auth-sync-now');
     const logoutBtn = document.getElementById('btn-auth-logout');
@@ -3660,17 +3662,42 @@
       feedbackEl.classList.add(isError ? 'is-error' : 'is-success');
     };
 
+    const setPasswordVisible = (visible) => {
+      if (!pwdInput || !togglePwdBtn) return;
+      pwdInput.type = visible ? 'text' : 'password';
+      togglePwdBtn.setAttribute('aria-pressed', String(visible));
+      togglePwdBtn.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+      togglePwdBtn.title = visible ? 'Hide password' : 'Show password';
+      const openIcon = togglePwdBtn.querySelector('.icon-eye-open');
+      const closedIcon = togglePwdBtn.querySelector('.icon-eye-closed');
+      if (openIcon) openIcon.classList.toggle('hidden', visible);
+      if (closedIcon) closedIcon.classList.toggle('hidden', !visible);
+    };
+
+    if (togglePwdBtn && pwdInput) {
+      togglePwdBtn.addEventListener('click', () => {
+        setPasswordVisible(pwdInput.type === 'password');
+      });
+    }
+
     openBtn.addEventListener('click', () => {
       showFeedback('');
+      setPasswordVisible(false);
       renderAuthUI(latestCloudStatus);
       modal.classList.remove('hidden');
     });
 
     if (closeBtn) {
-      closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
+      closeBtn.addEventListener('click', () => {
+        setPasswordVisible(false);
+        modal.classList.add('hidden');
+      });
     }
     modal.addEventListener('click', (e) => {
-      if (e.target === modal) modal.classList.add('hidden');
+      if (e.target === modal) {
+        setPasswordVisible(false);
+        modal.classList.add('hidden');
+      }
     });
 
     if (tabSignIn && tabSignUp) {

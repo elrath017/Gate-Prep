@@ -3380,6 +3380,43 @@ html, body, .app-layout, .app-workspace, .main-content-flow {
   color: var(--text-secondary);
 }
 
+.auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-password-wrap input {
+  width: 100%;
+  padding-right: 42px;
+}
+
+.auth-pwd-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color var(--trans-fast), background var(--trans-fast);
+}
+
+.auth-pwd-toggle:hover {
+  color: var(--accent-amber);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="paper"] .auth-pwd-toggle:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
 .auth-form-actions {
   display: flex;
   align-items: center;
